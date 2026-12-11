@@ -6,10 +6,10 @@ Ready-to-use Blade buttons and form controls for Laravel and Tailwind CSS 4. `ma
 
 Requires Tailwind CSS 4 for styling, plus Laravel 12 starting at 12.75 on PHP 8.2 or later, or Laravel 13 starting at 13.45 on PHP 8.3 or later.
 
-Use the install command once `malevich/components` 1.x and `malevich/malevich` 3.x are available on Packagist. To try the split packages before then, follow [Development](#development) below.
+Install `malevich/components` 3.x with Composer. To work from a local checkout, see [Development](#development).
 
 ```bash
-composer require 'malevich/components:1.*'
+composer require 'malevich/components:3.*'
 php artisan vendor:publish --tag=malevich:theme
 ```
 
@@ -102,13 +102,13 @@ For a development app alongside `malevich/` and `components/`, add these entries
         {
             "type": "path",
             "url": "../components",
-            "options": {"symlink": true, "versions": {"malevich/components": "1.0.0"}}
+            "options": {"symlink": true, "versions": {"malevich/components": "3.0.0"}}
         }
     ]
 }
 ```
 
-From the app, run `composer require 'malevich/components:1.*' --with-all-dependencies`, then follow [Install](#install) to publish the theme and configure Tailwind. For a core-only app, require `malevich/malevich:3.*` instead.
+From the app, run `composer require 'malevich/components:3.*' --with-all-dependencies`, then follow [Install](#install) to publish the theme and configure Tailwind. For a core-only app, require `malevich/malevich:3.*` instead.
 
 ### Test against a published core
 
