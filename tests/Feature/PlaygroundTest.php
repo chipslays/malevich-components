@@ -11,13 +11,13 @@ beforeEach(function () {
 it('is off by default outside the local environment', function () {
     expect(Playground::enabled())->toBeFalse();
 
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     expect(Playground::enabled())->toBeTrue();
 
-    config(['malevich-components.playground.enabled' => 'false']);
+    config(['malevich.components.playground.enabled' => 'false']);
     expect(Playground::enabled())->toBeFalse();
 
-    config(['malevich-components.playground.enabled' => null]);
+    config(['malevich.components.playground.enabled' => null]);
     app()->detectEnvironment(fn () => 'local');
     expect(Playground::enabled())->toBeFalse();
 });
@@ -46,7 +46,7 @@ it('lists a component with empty class maps too, but not plain Blade components'
         ->and($components['cat::fresh']['options'])->toBe([])
         ->and($playground->sheet('cat::fresh', $components['cat::fresh'])['default']->html)->toBe('<div class="fresh">Fresh</div>');
 
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
 
     $this->get('/malevich?component=cat::fresh')->assertOk()->assertSee('No option values yet');
@@ -109,7 +109,7 @@ it('loads the project\'s own Vite entries, so its theme and JS apply', function 
 });
 
 it('serves the page when enabled', function () {
-    config(['malevich-components.playground.enabled' => true, 'malevich-components.playground.head' => '<link rel="stylesheet" href="/app.css">']);
+    config(['malevich.components.playground.enabled' => true, 'malevich.components.playground.head' => '<link rel="stylesheet" href="/app.css">']);
     Playground::routes();
 
     $this->get('/malevich?component=cat::chip')
@@ -121,7 +121,7 @@ it('serves the page when enabled', function () {
 });
 
 it('warns when the app CSS is not loaded', function () {
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
 
     $this->get('/malevich')->assertOk()->assertSee('Your CSS isn\'t loaded', false);
@@ -134,7 +134,7 @@ it('never writes a component tag into its own views', function (string $view) {
 })->with(['playground', 'playground-cell']);
 
 it('renders the playground with the picked values and the usage example', function () {
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
 
     $this->postJson('/malevich/preview', ['component' => 'cat::chip', 'values' => ['variant' => 'outline', 'size' => 'bogus']])
@@ -153,7 +153,7 @@ it('renders the playground with the picked values and the usage example', functi
 });
 
 it('fills default and named slots from the slot fields, as plain text', function () {
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
 
     $this->postJson('/malevich/preview', [
@@ -167,7 +167,7 @@ it('fills default and named slots from the slot fields, as plain text', function
 });
 
 it('passes attributes and slot classes from the fields, never as code', function () {
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
 
     $this->postJson('/malevich/preview', [
@@ -188,7 +188,7 @@ it('passes attributes and slot classes from the fields, never as code', function
 });
 
 it('offers the declared props as buttons in the playground', function () {
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
 
     $this->get('/malevich?component=cat::card')
@@ -211,7 +211,7 @@ it('splits a usage example into slot fields', function () {
 });
 
 it('runs Blade content only in the local environment', function () {
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
     $blade = '<x-slot:title>{{ 6 * 7 }}</x-slot:title><x-cat::chip size="sm">Inner</x-cat::chip>';
 
@@ -229,7 +229,7 @@ it('runs Blade content only in the local environment', function () {
 });
 
 it('protects the playground with a POST and a CSRF token', function () {
-    config(['malevich-components.playground.enabled' => true]);
+    config(['malevich.components.playground.enabled' => true]);
     Playground::routes();
 
     // Another site could make the browser send a GET or a POST - but never with the token.

@@ -74,7 +74,7 @@ So your Tailwind theme (`--color-primary`, fonts, plugins) and your JavaScript (
 CSS from somewhere else? Tell the playground what to put into its `<head>`:
 
 ```php
-// config/malevich-components.php
+// config/malevich/components.php
 'playground' => [
     'head' => '<link rel="stylesheet" href="/css/app.css">',
 ],
@@ -102,7 +102,7 @@ The stock package configuration keeps the playground off until you enable it.
 If the app uses Laravel's config or route cache, regenerate the caches after changing this setting. To enable previews from a provider, set the package's configuration before the application finishes booting.
 
 ```php
-config(['malevich-components.playground.enabled' => app()->isLocal()]);
+config(['malevich.components.playground.enabled' => app()->isLocal()]);
 ```
 
-The URL is controlled by `playground.path` in `config/malevich-components.php`. [All component settings](commands.md#configuration)
+The URL is controlled by `playground.path` in `config/malevich/components.php`. [All component settings](commands.md#configuration)

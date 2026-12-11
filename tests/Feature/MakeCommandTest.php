@@ -6,7 +6,7 @@ use Illuminate\Support\Facades\File;
 
 beforeEach(function () {
     $this->path = sys_get_temp_dir().'/malevich-'.uniqid();
-    config(['malevich-components.path' => $this->path]);
+    config(['malevich.components.path' => $this->path]);
 });
 
 afterEach(function () {
@@ -52,14 +52,14 @@ it('generates a component that renders', function () {
 });
 
 it('rejects component names that could leave the components folder', function (string $name) {
-    config(['malevich-components.path' => sys_get_temp_dir().'/malevich-'.uniqid()]);
+    config(['malevich.components.path' => sys_get_temp_dir().'/malevich-'.uniqid()]);
 
     $this->artisan('make:malevich', ['name' => $name])->assertFailed();
 })->with(['C:/Windows/evil', 'foo bar', 'a$b', '"']);
 
 it('neutralizes dots in component names', function () {
     $path = sys_get_temp_dir().'/malevich-'.uniqid();
-    config(['malevich-components.path' => $path]);
+    config(['malevich.components.path' => $path]);
 
     $this->artisan('make:malevich', ['name' => '../../escape'])->assertSuccessful();
 

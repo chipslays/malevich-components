@@ -45,14 +45,14 @@ final class Playground
 
     public static function enabled(): bool
     {
-        return filter_var(config('malevich-components.playground.enabled', false), FILTER_VALIDATE_BOOLEAN);
+        return filter_var(config('malevich.components.playground.enabled', false), FILTER_VALIDATE_BOOLEAN);
     }
 
     public static function routes(): void
     {
-        $path = trim((string) config('malevich-components.playground.path', 'malevich'), '/');
+        $path = trim((string) config('malevich.components.playground.path', 'malevich'), '/');
 
-        Route::middleware((array) config('malevich-components.playground.middleware', ['web']))->group(function () use ($path) {
+        Route::middleware((array) config('malevich.components.playground.middleware', ['web']))->group(function () use ($path) {
             Route::get($path, PlaygroundController::class)->name('malevich.playground');
             // POST, so the web middleware checks the CSRF token: another site can't make the
             // developer's browser render Blade here.
@@ -477,7 +477,7 @@ final class Playground
      */
     public function head(): string
     {
-        $head = config('malevich-components.playground.head');
+        $head = config('malevich.components.playground.head');
 
         if (is_string($head)) {
             return Blade::render($head);

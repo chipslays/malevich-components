@@ -14,7 +14,7 @@ function copiedButtonSource(string $view): string
 
 beforeEach(function () {
     $this->kitDestination = sys_get_temp_dir().'/malevich-add-'.uniqid();
-    config(['malevich-components.path' => $this->kitDestination]);
+    config(['malevich.components.path' => $this->kitDestination]);
 });
 
 afterEach(function () {
@@ -48,7 +48,7 @@ it('copies the button directory into the configured directory', function () {
 });
 
 it('accepts a Blade filename and reports the configured component prefix', function (string $name) {
-    config(['malevich-components.prefix' => 'ui']);
+    config(['malevich.components.prefix' => 'ui']);
 
     $this->artisan('malevich:add', ['name' => $name])
         ->expectsOutputToContain('<x-ui::button>')->assertSuccessful();
@@ -90,10 +90,10 @@ it('rejects traversal and absolute paths', function (string $name) {
 })->with(['../button', '..\\button', '/button', 'C:\\button', 'forms/../../button']);
 
 it('rejects an empty destination setting', function () {
-    config(['malevich-components.path' => '']);
+    config(['malevich.components.path' => '']);
 
     $this->artisan('malevich:add', ['name' => 'button'])
-        ->expectsOutputToContain('Set malevich-components.path')->assertFailed();
+        ->expectsOutputToContain('Set malevich.components.path')->assertFailed();
 });
 
 it('does not replace a directory even when forced', function () {
@@ -132,7 +132,7 @@ it('adds the components a kit component needs', function () {
 });
 
 it('installs the nested button group and previews it with its namespaced buttons', function () {
-    config(['malevich-components.prefix' => 'actions']);
+    config(['malevich.components.prefix' => 'actions']);
 
     $this->artisan('malevich:add', ['name' => 'button'])
         ->expectsOutputToContain('<x-actions::button>')
@@ -215,7 +215,7 @@ it('leaves the dependent component unwritten when its dependency is a directory'
 });
 
 it('installs a kit that renders with renamed directives and without default options', function () {
-    config(['malevich-components.prefix' => 'kit-audit', 'malevich.options' => [], 'malevich.directives.base' => 'styleBase', 'malevich.directives.attributes' => 'styleAttributes']);
+    config(['malevich.components.prefix' => 'kit-audit', 'malevich.options' => [], 'malevich.directives.base' => 'styleBase', 'malevich.directives.attributes' => 'styleAttributes']);
     (new MalevichServiceProvider(app()))->boot();
 
     $this->artisan('malevich:add', ['name' => ['button', 'input']])->assertSuccessful();

@@ -15,9 +15,28 @@ use Malevich\Malevich;
 
 final class ComponentsServiceProvider extends ServiceProvider
 {
+    private const CONFIG_FILE = __DIR__.'/../config/malevich/components.php';
+
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/malevich-components.php', 'malevich-components');
+        if ($this->app->configurationIsCached()) {
+            return;
+        }
+
+        $defaults = require self::CONFIG_FILE;
+        $config = $this->app['config'];
+        $legacy = (array) $config->get('malevich-components', []);
+        $current = (array) $config->get('malevich.components', []);
+
+        // Merge individual playground settings while replacing lists like middleware as a whole.
+        $settings = array_replace($defaults, $legacy, $current);
+        $settings['playground'] = array_replace(
+            $defaults['playground'],
+            (array) ($legacy['playground'] ?? []),
+            (array) ($current['playground'] ?? []),
+        );
+
+        $config->set('malevich.components', $settings);
     }
 
     public function boot(): void
@@ -27,10 +46,10 @@ final class ComponentsServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'malevich');
         Blade::anonymousComponentNamespace('malevich::components', 'malevich');
 
-        $path = config('malevich-components.path');
+        $path = config('malevich.components.path');
 
         if (is_string($path) && is_dir($path)) {
-            Blade::anonymousComponentPath($path, config('malevich-components.prefix') ?: null);
+            Blade::anonymousComponentPath($path, config('malevich.components.prefix') ?: null);
         }
 
         $this->app->booted(function (): void {
@@ -43,7 +62,7 @@ final class ComponentsServiceProvider extends ServiceProvider
             $this->commands([AddCommand::class, MakeCommand::class, LintCommand::class]);
 
             $this->publishes([
-                __DIR__.'/../config/malevich-components.php' => config_path('malevich-components.php'),
+                self::CONFIG_FILE => config_path('malevich/components.php'),
             ], 'malevich:components-config');
 
             $this->publishes([

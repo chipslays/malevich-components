@@ -37,7 +37,7 @@ final class PlaygroundController
             'snippets' => $playground->snippets($components),
             'bladeAllowed' => Playground::bladeAllowed(),
             'head' => $playground->head(),
-            'path' => trim((string) config('malevich-components.playground.path', 'malevich'), '/'),
+            'path' => trim((string) config('malevich.components.playground.path', 'malevich'), '/'),
         ]);
     }
 

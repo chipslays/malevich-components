@@ -40,10 +40,10 @@ class MakeCommand extends Command
             return self::FAILURE;
         }
 
-        $directory = config('malevich-components.path');
+        $directory = config('malevich.components.path');
 
         if (! is_string($directory) || trim($directory) === '') {
-            $this->components->error('Set malevich-components.path to your components directory.');
+            $this->components->error('Set malevich.components.path to your components directory.');
 
             return self::FAILURE;
         }
