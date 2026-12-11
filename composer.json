@@ -1,0 +1,80 @@
+{
+    "name": "malevich/components",
+    "description": "Ready-to-use Blade components built with Malevich and Tailwind CSS.",
+    "keywords": [
+        "laravel",
+        "blade",
+        "components",
+        "tailwind",
+        "ui",
+        "malevich"
+    ],
+    "type": "library",
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "chipslays",
+            "homepage": "https://github.com/chipslays",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "laravel/framework": "^12.75|^13.45",
+        "malevich/malevich": "^3.0"
+    },
+    "require-dev": {
+        "larastan/larastan": "^3.13",
+        "laravel/pint": "^1.18",
+        "orchestra/testbench": "^10.0|^11.0",
+        "pestphp/pest": "^3.0|^4.0|^5.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Malevich\\Components\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Tests\\": "tests/",
+            "Workbench\\App\\": "workbench/app/"
+        }
+    },
+    "scripts": {
+        "test": "pest",
+        "lint": "pint",
+        "lint:check": "pint --test",
+        "analyse": "phpstan analyse --memory-limit=1G",
+        "check": [
+            "@lint:check",
+            "@analyse",
+            "@test"
+        ],
+        "serve": [
+            "Composer\\Config::disableProcessTimeout",
+            "@php vendor/bin/testbench serve --ansi"
+        ],
+        "dev:link": [
+            "@php scripts/link-core.php @no_additional_args",
+            "@putenv COMPOSER=composer.local.json @no_additional_args",
+            "@composer update --with-all-dependencies @additional_args"
+        ]
+    },
+    "config": {
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Malevich\\Components\\ComponentsServiceProvider"
+            ]
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "scripts-descriptions": {
+        "dev:link": "Install dependencies with Malevich linked to a local checkout"
+    }
+}

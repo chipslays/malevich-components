@@ -1,0 +1,45 @@
+name: Local core integration
+
+on:
+  workflow_dispatch:
+    inputs:
+      core_repository:
+        description: GitHub repository containing the core checkout (owner/repo)
+        required: true
+        type: string
+      core_ref:
+        description: Branch, tag or commit to test
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: components
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: components
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.core_repository }}
+          ref: ${{ inputs.core_ref }}
+          path: malevich
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer:v2
+          coverage: none
+      - run: composer dev:link -- --no-interaction --no-progress
+      - run: php -r "exit(realpath('../malevich') !== false && realpath('vendor/malevich/malevich') === realpath('../malevich') ? 0 : 1);"
+      - run: composer check
