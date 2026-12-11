@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Malevich\Components\Playground;
 
 use Illuminate\Filesystem\Filesystem;
+use Illuminate\Foundation\Vite;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
@@ -17,17 +18,10 @@ use Malevich\Support\ConstantExpression;
 use Malevich\Support\TagScanner;
 use Throwable;
 
-/**
- * The component playground: every component of the app rendered with every
- * value of its options. Built from the same static scan as malevich:lint,
- * so it needs no setup - a component shows up as soon as it declares a
- * class map.
- *
- * @internal
- */
+/** @internal */
 final class Playground
 {
-    public function __construct(
+    private function __construct(
         private readonly ComponentScanner $scanner,
         private readonly Filesystem $files,
     ) {}
@@ -37,7 +31,7 @@ final class Playground
         $finder = app('view')->getFinder();
 
         if (! $finder instanceof FileViewFinder) {
-            throw new LogicException('The Malevich playground needs Laravel\'s file view finder to locate components.');
+            throw new LogicException('The Malevich playground needs Laravel’s file view finder.');
         }
 
         return new self(new ComponentScanner(new Filesystem, $finder), new Filesystem);
@@ -45,466 +39,183 @@ final class Playground
 
     public static function enabled(): bool
     {
-        return filter_var(config('malevich.components.playground.enabled', false), FILTER_VALIDATE_BOOLEAN);
+        return app()->isLocal() && filter_var(config('malevich.components.playground.enabled', false), FILTER_VALIDATE_BOOLEAN);
     }
 
     public static function routes(): void
     {
         $path = trim((string) config('malevich.components.playground.path', 'malevich'), '/');
+        $middleware = array_unique(['web', ...(array) config('malevich.components.playground.middleware', [])]);
 
-        Route::middleware((array) config('malevich.components.playground.middleware', ['web']))->group(function () use ($path) {
+        Route::middleware($middleware)->group(function () use ($path) {
             Route::get($path, PlaygroundController::class)->name('malevich.playground');
-            // POST, so the web middleware checks the CSRF token: another site can't make the
-            // developer's browser render Blade here.
             Route::post($path.'/preview', [PlaygroundController::class, 'preview'])->name('malevich.playground.preview');
         });
     }
 
     /**
-     * Whether the playground may run typed content as Blade. That is running
-     * code, so only on a developer's machine - wherever else the playground is
-     * turned on, the slot fields still work.
-     */
-    public static function bladeAllowed(): bool
-    {
-        return app()->isLocal();
-    }
-
-    /**
-     * The application's components with options, by tag name without `x-`.
-     * The core's unstyled primitive is left out.
-     *
+     * @param  list<string>|null  $only
      * @return array<string, array{file: string, options: array<string, list<string>>}>
      */
-    public function components(): array
+    public function components(?array $only = null): array
     {
+        $names = $only === null ? null : array_values(array_unique([...$only, ...array_map(fn (string $name) => Str::beforeLast($name, '.'), $only)]));
+        $discovered = $this->scanner->components(all: true, includePlain: (bool) config('malevich.components.playground.include_plain', false), only: $names);
+        $order = array_flip(Malevich::options());
         $components = [];
 
-        $discovered = $this->scanner->components(all: true);
         foreach ($discovered as $name => $component) {
             $parent = Str::beforeLast($name, '.');
 
-            if ($parent !== $name && ($discovered[$parent]['file'] ?? null) === $component['file']) {
+            if ($name === 'malevich::primitive'
+                || ! preg_match('/^[a-zA-Z0-9][\w.-]*(?:::[a-zA-Z0-9][\w.-]*)?$/D', $name)
+                || ($only !== null && ! in_array($name, $only, true))
+                || ($parent !== $name && ($discovered[$parent]['file'] ?? null) === $component['file'])) {
                 continue;
             }
 
-            if ($name !== 'malevich::primitive') {
-                $components[$name] = ['file' => $component['file'], 'options' => $this->ordered($component['options'])];
-            }
+            $options = array_filter($component['options'], PreviewRenderer::validAttribute(...), ARRAY_FILTER_USE_KEY);
+            uksort($options, fn (string $a, string $b) => [$order[$a] ?? PHP_INT_MAX, $a] <=> [$order[$b] ?? PHP_INT_MAX, $b]);
+            $components[$name] = ['file' => $component['file'], 'options' => $options];
         }
 
         return $components;
     }
 
     /**
-     * Everything the page shows for one component: the default rendering,
-     * one row per option, and a matrix of the first two options.
-     *
-     * @param  array{file: string, options: array<string, list<string>>}  $component
-     * @return array{slot: string, default: Cell, options: array<string, list<Cell>>, matrix: array{rows: string, columns: string, cells: array<string, array<string, Cell>>}|null}
+     * @param  array<string, list<string>>  $options
+     * @return array{tag: string, body: string, hasExample: bool, slots: array<string, array{text: string, class: string}>, props: array<string, array{type: string, value: mixed, required: bool}>, defaults: array<string, string>, exampleValues: array<string, string>}
      */
-    public function sheet(string $name, array $component): array
+    public function describe(string $name, string $file, array $options): array
     {
-        $slot = $this->example($component['file']) ?? $this->label($name);
-        $options = [];
+        $source = $this->files->get($file);
+        $body = Str::headline(Str::afterLast(Str::afterLast($name, '::'), '.'));
+        $tag = "<x-{$name}>{$body}</x-{$name}>";
+        $hasExample = false;
+        $exampleValues = [];
 
-        foreach ($component['options'] as $option => $values) {
-            foreach ($values as $value) {
-                $options[$option][] = $this->cell($name, [$option => $value], $slot);
+        if (preg_match('/^\s*\{\{--(.*?)--\}\}/s', $source, $comment)) {
+            $pattern = '/<x-'.preg_quote($name, '/').'(?=[\s\/>])(?<attrs>(?:[^>"\']|"[^"]*"|\'[^\']*\')*?)(?:\/>|>(?<body>.*?)<\/x-'.preg_quote($name, '/').'\s*>)/s';
+
+            if (preg_match($pattern, $comment[1], $example)) {
+                $tag = $example[0];
+                $body = trim($example['body'] ?? '');
+                $hasExample = true;
+                $exampleValues = array_intersect_key(TagScanner::staticAttributes($example['attrs']), $options);
             }
         }
 
-        $matrix = null;
-        $names = array_keys($component['options']);
+        $slots = [];
+        $rest = preg_replace_callback(
+            '/<x-slot(?::([a-zA-Z][\w-]*)|\s+name=["\']([a-zA-Z][\w-]*)["\'])([^>]*)>(.*?)<\/x-slot(?::[\w-]+)?\s*>/s',
+            function (array $match) use (&$slots): string {
+                preg_match('/(?:^|\s)class=["\']([^"\']*)["\']/', $match[3], $class);
+                $slots[$match[1] ?: $match[2]] = ['text' => trim($match[4]), 'class' => $class[1] ?? ''];
 
-        if (count($names) >= 2) {
-            [$rows, $columns] = $names;
-            $cells = [];
+                return '';
+            },
+            $body,
+        ) ?? $body;
 
-            foreach ($component['options'][$rows] as $row) {
-                foreach ($component['options'][$columns] as $column) {
-                    $cells[$row][$column] = $this->cell($name, [$rows => $row, $columns => $column], $slot);
-                }
+        $props = $this->props($source);
+        $defaults = [];
+        foreach (array_intersect_key($props, $options) as $key => $prop) {
+            $value = $prop['value'];
+
+            if (is_scalar($value)) {
+                $defaults[$key] = is_bool($value) ? ($value ? 'true' : 'false') : (string) $value;
             }
-
-            $matrix = ['rows' => $rows, 'columns' => $columns, 'cells' => $cells];
         }
 
         return [
-            'slot' => $slot,
-            'default' => $this->cell($name, [], $slot),
-            'options' => $options,
-            'matrix' => $matrix,
+            'tag' => $tag,
+            'body' => $body,
+            'hasExample' => $hasExample,
+            'slots' => ['default' => ['text' => trim($rest), 'class' => '']] + $slots,
+            'props' => array_diff_key($props, $options),
+            'defaults' => $defaults,
+            'exampleValues' => $exampleValues,
         ];
     }
 
     /**
-     * The tag for these option values, rendered.
-     *
-     * @param  array<string, string>  $values
+     * @return array<string, array{type: string, value: mixed, required: bool}>
      */
-    public function cell(string $name, array $values, ?string $slot): Cell
+    private function props(string $source): array
     {
-        $tag = self::tag($name, $values, $slot);
-
-        return $this->render($tag, $tag, $values);
-    }
-
-    /**
-     * The playground: the component with the values picked in the controls
-     * and the content in one of three forms:
-     *
-     * - example: the usage example from the component's comment (trusted, it is the app's own file);
-     * - slots:   text per slot, `default` and named ones - passed as data, so it never runs as Blade;
-     * - blade:   any Blade (other components, HTML, slots) - only where bladeAllowed().
-     *
-     * Attributes of the component (`class`, `href`, props, ...) and the class
-     * of each named slot are data too, in every form. Only values the
-     * component declares are used for its options.
-     *
-     * @param  array{file: string, options: array<string, list<string>>}  $component
-     * @param  array<array-key, mixed>  $values
-     * @param  array{mode?: string, slots?: array<array-key, mixed>, slotClasses?: array<array-key, mixed>, attributes?: array<array-key, mixed>, class?: string, blade?: string}  $content
-     */
-    public function preview(string $name, array $component, array $values, array $content = []): Cell
-    {
-        $picked = [];
-
-        foreach ($component['options'] as $option => $known) {
-            $value = $values[$option] ?? null;
-
-            if (is_string($value) && in_array($value, $known, true)) {
-                $picked[$option] = $value;
-            }
-        }
-
-        $attributes = $content['attributes'] ?? [];
-
-        if (($content['class'] ?? '') !== '' && ! isset($attributes['class'])) {
-            $attributes['class'] = $content['class'];
-        }
-
-        $attributes = self::attributes($attributes, array_keys($component['options']));
-
-        return match ($content['mode'] ?? 'example') {
-            'slots' => $this->previewSlots($name, $picked, $attributes, $content['slots'] ?? [], $content['slotClasses'] ?? []),
-            'blade' => $this->previewBlade($name, $picked, $attributes, mb_substr($content['blade'] ?? '', 0, 5000)),
-            default => $this->previewBlade($name, $picked, $attributes, $this->example($component['file']) ?? $this->label($name), trusted: true),
-        };
-    }
-
-    /**
-     * The attributes typed into the playground: valid names only, no option
-     * names (the option controls set those), and never `:bound` or `@...`,
-     * which would run PHP. "true" is a flag, "false" turns it off.
-     *
-     * @param  array<array-key, mixed>  $attributes
-     * @param  list<string>  $options
-     * @return array<string, string>
-     */
-    private static function attributes(array $attributes, array $options): array
-    {
-        $clean = [];
-
-        foreach ($attributes as $attribute => $value) {
-            if (is_string($attribute) && is_string($value) && preg_match('/^[a-zA-Z][\w\-.:]*$/', $attribute) && ! in_array($attribute, $options, true)) {
-                $value = trim(mb_substr($value, 0, 300));
-
-                if ($value !== '' || $attribute !== 'class') {
-                    $clean[$attribute] = $value;
-                }
-            }
-        }
-
-        return array_slice($clean, 0, 30, true);
-    }
-
-    /**
-     * The attributes as Blade (values from data) and as shown in the tag.
-     *
-     * @param  array<string, string>  $attributes
-     * @return array{0: string, 1: string}
-     */
-    private static function attributeStrings(array $attributes): array
-    {
-        $template = '';
-        $display = '';
-
-        foreach ($attributes as $attribute => $value) {
-            [$template, $display] = match ($value) {
-                'true', '' => [$template." {$attribute}", $display." {$attribute}"],
-                'false' => [$template." :{$attribute}=\"false\"", $display." :{$attribute}=\"false\""],
-                default => [$template." {$attribute}=\"{{ \$__playgroundAttributes['{$attribute}'] }}\"", $display." {$attribute}=\"".str_replace('"', '&quot;', $value).'"'],
-            };
-        }
-
-        return [$template, $display];
-    }
-
-    /**
-     * @param  array<string, string>  $values
-     * @param  array<string, string>  $attributes
-     */
-    private function previewBlade(string $name, array $values, array $attributes, string $blade, bool $trusted = false): Cell
-    {
-        [$template, $display] = self::attributeStrings($attributes);
-        $tag = self::tag($name, $values, $blade, $display);
-
-        if (! $trusted && ! self::bladeAllowed()) {
-            return new Cell($tag, $values, null, 'Blade content runs only in the local environment. Use the slot fields instead.');
-        }
-
-        return $this->render(self::tag($name, $values, $blade, $template), $tag, $values, ['__playgroundAttributes' => $attributes]);
-    }
-
-    /**
-     * @param  array<string, string>  $values
-     * @param  array<string, string>  $attributes
-     * @param  array<array-key, mixed>  $slots
-     * @param  array<array-key, mixed>  $slotClasses
-     */
-    private function previewSlots(string $name, array $values, array $attributes, array $slots, array $slotClasses): Cell
-    {
-        $template = [];
-        $display = [];
-        $texts = [];
-        $classes = [];
-
-        foreach ($slots as $slot => $text) {
-            if (! is_string($slot) || ! preg_match('/^[a-zA-Z][\w\-]*$/', $slot) || ! is_string($text)) {
-                continue;
-            }
-
-            $texts[$slot] = mb_substr($text, 0, 1000);
-            $class = is_string($slotClasses[$slot] ?? null) ? trim(mb_substr($slotClasses[$slot], 0, 300)) : '';
-
-            if ($slot === 'default' || (trim($text) === '' && $class === '')) {
-                continue;
-            }
-
-            $classes[$slot] = $class;
-            $template[] = "<x-slot:{$slot}".($class === '' ? '' : " class=\"{{ \$__playgroundSlotClasses['{$slot}'] }}\"").">{{ \$__playgroundSlots['{$slot}'] }}</x-slot:{$slot}>";
-            $display[] = "<x-slot:{$slot}".($class === '' ? '' : ' class="'.str_replace('"', '&quot;', $class).'"').">{$text}</x-slot:{$slot}>";
-        }
-
-        $default = trim($texts['default'] ?? '');
-
-        if ($default !== '') {
-            $template[] = "{{ \$__playgroundSlots['default'] }}";
-            $display[] = $default;
-        }
-
-        $inner = fn (array $lines) => match (count($lines)) {
-            0 => null,
-            1 => $lines[0],
-            default => "\n    ".implode("\n    ", $lines)."\n",
-        };
-        [$attributeTemplate, $attributeDisplay] = self::attributeStrings($attributes);
-
-        return $this->render(
-            self::tag($name, $values, $inner($template), $attributeTemplate),
-            self::tag($name, $values, $inner($display), $attributeDisplay),
-            $values,
-            ['__playgroundSlots' => $texts, '__playgroundSlotClasses' => $classes, '__playgroundAttributes' => $attributes],
-        );
-    }
-
-    /**
-     * The props a component declares in `@props([...])`, with their default
-     * when it is a plain value - for the playground's "add a prop" buttons.
-     * Options are left out: they have controls of their own.
-     *
-     * @param  array{file: string, options: array<string, list<string>>}  $component
-     * @return array<string, string>
-     */
-    public function props(array $component): array
-    {
-        $source = (string) preg_replace('/\{\{--.*?--\}\}/s', '', $this->files->get($component['file']));
+        $source = (string) preg_replace('/\{\{--.*?--\}\}/s', '', $source);
 
         if (! preg_match('/(?<!@)@props\s*(?<arguments>'.TagScanner::PARENS.')/', $source, $match)) {
             return [];
         }
 
         try {
-            $props = ConstantExpression::evaluate(substr($match['arguments'], 1, -1));
+            $entries = ConstantExpression::entries(substr($match['arguments'], 1, -1));
         } catch (InvalidArgumentException) {
             return [];
         }
 
-        $found = [];
+        $props = [];
+        foreach ($entries as $key => $expression) {
+            $required = is_int($key);
 
-        foreach (is_array($props) ? $props : [] as $key => $default) {
-            [$prop, $default] = is_int($key) ? [$default, null] : [$key, $default];
-
-            if (is_string($prop) && ! isset($component['options'][$prop]) && ! in_array($prop, Malevich::options(), true)) {
-                $found[$prop] = match (true) {
-                    is_bool($default) => $default ? 'true' : 'false',
-                    is_scalar($default) => (string) $default,
-                    default => '',
-                };
+            try {
+                $value = ConstantExpression::evaluate($expression);
+            } catch (InvalidArgumentException) {
+                $value = null;
             }
-        }
 
-        return $found;
-    }
+            $name = $required ? $value : $key;
 
-    /**
-     * The class of every named slot in a usage example: `<x-slot:title class="...">`.
-     *
-     * @return array<string, string>
-     */
-    public function slotClassesOf(string $content): array
-    {
-        preg_match_all('/<x-slot(?::([\w\-.]+)|\s+name=["\']([\w\-.]+)["\'])([^>]*)>/', $content, $matches, PREG_SET_ORDER);
-
-        $classes = [];
-
-        foreach ($matches as $match) {
-            if (preg_match('/\bclass=["\']([^"\']*)["\']/', $match[3], $class)) {
-                $classes[$match[1] !== '' ? $match[1] : $match[2]] = $class[1];
+            if (! is_string($name) || ! PreviewRenderer::validAttribute($name)) {
+                continue;
             }
+
+            $props[$name] = [
+                'type' => match (true) {
+                    is_bool($value) => 'boolean',
+                    is_int($value), is_float($value) => 'number',
+                    is_array($value) => 'json',
+                    $value === null && trim($expression) === 'null' => 'null',
+                    default => 'text',
+                },
+                'value' => $required ? null : $value,
+                'required' => $required,
+            ];
         }
 
-        return $classes;
+        return $props;
     }
 
-    /**
-     * The content of a usage example split into slots, for the playground's
-     * fields: `default` (the text outside named slots) first, then every
-     * `<x-slot:name>` / `<x-slot name="...">`.
-     *
-     * @return array<string, string>
-     */
-    public function slotsOf(string $content): array
+    /** @return array{head: string, scripts: bool, issue: ?string} */
+    public function assets(): array
     {
-        $named = [];
-        $rest = preg_replace_callback(
-            '/<x-slot(?::([\w\-.]+)|\s+name=["\']([\w\-.]+)["\'])[^>]*>(.*?)<\/x-slot(?::[\w\-.]+)?\s*>/s',
-            function (array $match) use (&$named): string {
-                $named[$match[1] !== '' ? $match[1] : $match[2]] = trim($match[3]);
+        $scripts = (bool) config('malevich.components.playground.scripts', false);
 
-                return '';
-            },
-            $content,
-        ) ?? $content;
-
-        return ['default' => trim((string) preg_replace('/\s*\n\s*/', ' ', $rest))] + $named;
-    }
-
-    /**
-     * Tags to insert into the Blade editor: each component's usage example,
-     * or a plain tag.
-     *
-     * @param  array<string, array{file: string, options: array<string, list<string>>}>  $components
-     * @return array<string, string>
-     */
-    public function snippets(array $components): array
-    {
-        $snippets = [];
-
-        foreach ($components as $name => $component) {
-            $snippets[$name] = self::tag($name, [], $this->example($component['file']) ?? $this->label($name));
-        }
-
-        return $snippets;
-    }
-
-    /**
-     * @param  array<string, string>  $values
-     * @param  array<string, mixed>  $data
-     */
-    private function render(string $template, string $tag, array $values, array $data = []): Cell
-    {
         try {
-            return new Cell($tag, $values, trim(Blade::render($template, $data)));
+            $head = config('malevich.components.playground.head');
+
+            if (is_string($head)) {
+                return ['head' => Blade::render($head, deleteCachedView: true), 'scripts' => $scripts, 'issue' => null];
+            }
+
+            $entries = config('malevich.components.playground.vite_entries');
+            $entries = is_array($entries) ? $entries : self::viteEntries(base_path());
+
+            if ($entries !== [] && (is_file(public_path('hot')) || is_file(public_path('build/manifest.json')))) {
+                return ['head' => (string) app(Vite::class)($entries), 'scripts' => $scripts, 'issue' => null];
+            }
         } catch (Throwable $e) {
-            return new Cell($tag, $values, null, $e->getPrevious()?->getMessage() ?? $e->getMessage());
+            return ['head' => '', 'scripts' => $scripts, 'issue' => 'Preview assets: '.$e->getMessage()];
         }
+
+        return ['head' => '', 'scripts' => $scripts, 'issue' => 'Preview assets are missing. Start Vite, build the assets, or set playground.head.'];
     }
 
-    /**
-     * @param  array<string, string>  $values
-     */
-    private static function tag(string $name, array $values, ?string $slot, string $extra = ''): string
-    {
-        $attributes = '';
-
-        foreach ($values as $option => $value) {
-            $attributes .= match ($value) {
-                'true' => " {$option}",
-                'false' => " :{$option}=\"false\"",
-                default => " {$option}=\"".e($value).'"',
-            };
-        }
-
-        return $slot === null || trim($slot) === ''
-            ? "<x-{$name}{$attributes}{$extra} />"
-            : "<x-{$name}{$attributes}{$extra}>{$slot}</x-{$name}>";
-    }
-
-    /**
-     * The slot text when the component has no usage example: "Button".
-     */
-    private function label(string $name): string
-    {
-        return Str::headline((string) Str::afterLast(Str::afterLast($name, '::'), '.'));
-    }
-
-    /**
-     * The content of the usage example in the component's leading comment:
-     *
-     *     {{-- <x-alert color="red"><x-slot:title>Oops</x-slot:title>Declined.</x-alert> --}}
-     *
-     * An empty string for a self-closing example, null without one.
-     */
-    public function example(string $file): ?string
-    {
-        if (! preg_match('/^\s*\{\{--(.*?)--\}\}/s', $this->files->get($file), $comment)) {
-            return null;
-        }
-
-        if (! preg_match('/<x-([\w\-:.]+)\b(?:[^>"\']|"[^"]*"|\'[^\']*\')*?(\/>|>(.*?)<\/x-\1\s*>)/s', $comment[1], $tag)) {
-            return null;
-        }
-
-        $slot = $tag[3] ?? '';
-
-        return $tag[2] === '/>' ? '' : trim(preg_replace('/^[ \t]+/m', '', $slot) ?? $slot);
-    }
-
-    /**
-     * What goes into the page's <head> to load the app's CSS.
-     */
-    public function head(): string
-    {
-        $head = config('malevich.components.playground.head');
-
-        if (is_string($head)) {
-            return Blade::render($head);
-        }
-
-        $vite = is_file(public_path('hot')) || is_file(public_path('build/manifest.json'));
-        $entries = self::viteEntries(base_path());
-
-        if (! $vite || $entries === []) {
-            return '';
-        }
-
-        return Blade::render('@vite(['.implode(', ', array_map(fn (string $entry) => var_export($entry, true), $entries)).'])');
-    }
-
-    /**
-     * The project's own Vite entry points - the same CSS (with its theme,
-     * custom colors and fonts) and JS (Alpine, ...) the app's pages load.
-     * Read from `input` in vite.config; without it, the Laravel defaults
-     * that exist.
-     *
-     * @return list<string>
-     */
+    /** @return list<string> */
     public static function viteEntries(string $base): array
     {
         $entries = [];
-
         foreach (['js', 'ts', 'mjs', 'mts', 'cjs'] as $extension) {
             $config = "{$base}/vite.config.{$extension}";
 
@@ -519,20 +230,5 @@ final class Playground
         $entries = $entries === [] ? ['resources/css/app.css', 'resources/js/app.js'] : $entries;
 
         return array_values(array_filter($entries, fn (string $entry) => is_file("{$base}/{$entry}")));
-    }
-
-    /**
-     * The configured options first (variant, size, color), then the rest.
-     *
-     * @param  array<string, list<string>>  $options
-     * @return array<string, list<string>>
-     */
-    private function ordered(array $options): array
-    {
-        $order = array_flip(Malevich::options());
-
-        uksort($options, fn (string $a, string $b) => [$order[$a] ?? PHP_INT_MAX, $a] <=> [$order[$b] ?? PHP_INT_MAX, $b]);
-
-        return $options;
     }
 }

@@ -11,8 +11,8 @@ class WorkbenchServiceProvider extends ServiceProvider
     {
         config([
             'malevich.data_attributes' => true,
-            'malevich.debug' => true,
             'malevich.components.playground.enabled' => true,
+            'malevich.components.playground.scripts' => true,
             'view.cache' => false,
             // No Vite build here, so Tailwind comes from a CDN. In an app the playground loads its own Vite entries.
             // Class-based dark mode, so the playground's dark / light buttons switch the components too.

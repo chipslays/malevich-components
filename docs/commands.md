@@ -15,10 +15,14 @@
 | --- | --- | --- |
 | `path` | `resource_path('views/components')` | The application templates registered with Blade and the destination for `make:malevich` and `malevich:add`. |
 | `prefix` | `null` | The namespace for application templates. Package-managed tags use `malevich::`. |
-| `playground.enabled` | `env('MALEVICH_PLAYGROUND', false)` | Enable the [playground](playground.md). |
+| `playground.enabled` | `env('MALEVICH_PLAYGROUND', false)` | Enable the [playground](playground.md) in a local environment. |
 | `playground.path` | `malevich` | The playground's URL path. |
-| `playground.middleware` | `['web']` | Middleware applied to the page and its preview endpoint. |
-| `playground.head` | `null` | Blade markup to include in the page head. The default loads the app's Vite entries. |
+| `playground.middleware` | `[]` | Additional middleware for the page and preview API. Both use the `web` group. |
+| `playground.include_plain` | `false` | Include ordinary anonymous Blade components. |
+| `playground.head` | `null` | Blade head markup for the isolated canvas. The default loads the app's Vite entries. |
+| `playground.vite_entries` | `null` | Override the detected Vite entry list. |
+| `playground.scripts` | `false` | Run project scripts inside the preview canvas. |
+| `playground.asset_origins` | `[]` | Extra HTTP(S) origins for canvas assets. |
 
 Read these settings in PHP with keys such as `config('malevich.components.prefix')`. The core package publishes its own settings to `config/malevich.php`.
 

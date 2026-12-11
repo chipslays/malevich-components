@@ -34,8 +34,10 @@ describe('every component', function () {
         }
     })->with(fn () => kitFiles());
 
-    it('has a usage example for the playground', function (string $file) {
-        expect(Playground::make()->example($file))->not->toBeNull();
+    it('has a usage example for the playground', function (string $file, string $name) {
+        $name = str_ends_with($name, '.index') ? substr($name, 0, -strlen('.index')) : $name;
+
+        expect(Playground::make()->describe('malevich::'.$name, $file, [])['hasExample'])->toBeTrue();
     })->with(fn () => kitFiles());
 });
 

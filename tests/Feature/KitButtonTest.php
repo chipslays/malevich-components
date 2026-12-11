@@ -2,6 +2,7 @@
 
 use Illuminate\View\ViewException;
 use Malevich\Components\Playground\Playground;
+use Malevich\Components\Playground\PreviewRenderer;
 use Malevich\Malevich;
 
 beforeEach(function () {
@@ -296,8 +297,9 @@ it('is discoverable in the playground with a working example', function () {
     expect($component['options']['bevel'])->toBe(['true']);
     expect($component['options']['gloss'])->toBe(['true']);
     expect($component['options'])->not->toHaveKey('iconOnly');
-    expect($playground->example($component['file']))->not->toBeNull();
-    expect($playground->sheet('malevich::button', $component)['default']->error)->toBeNull();
+    $example = $playground->describe('malevich::button', $component['file'], $component['options']);
+    expect($example['hasExample'])->toBeTrue();
+    expect((new PreviewRenderer)->render('malevich::button', $playground->components(), [], $example, false)['error'])->toBeNull();
 });
 
 it('detects icon buttons from missing text even with whitespace comments or a default-slot SVG', function (string $content) {

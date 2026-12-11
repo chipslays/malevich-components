@@ -1,108 +1,68 @@
-# Component playground
+# Component Playground
 
-With `malevich/components` installed, set `MALEVICH_PLAYGROUND=true` in your local application's `.env`, then open **`/malevich`**. The page discovers Malevich templates in your app and in the component library. The components Workbench enables it when you run `composer serve`.
+Set `MALEVICH_PLAYGROUND=true` in the .env file of a Laravel application running with `APP_ENV=local`. Open `/malevich`. The package Workbench enables it when you run `composer serve`.
 
-```text
-http://localhost:8000/malevich
-```
+## Develop a component
 
-## What's on the page
+1. Pick a component in the catalogue. Press / or Ctrl/⌘ + K to search, then Enter to open the first match. Star components you revisit often.
+2. Use **Options** for declared Malevich option values and **Props** for declared props or custom attributes such as class and aria-label. Values can be text, booleans, numbers, JSON, or null.
+3. Use **Content** to switch between the component's example, an empty component, and editable slots. Add named slots, set their class, and insert a nested component from the catalogue.
+4. Choose a viewport width in the preview toolbar. Open **Canvas settings** to change the theme, background, or placement. Turn off **Live preview** to apply a set of edits together with **Render** or Shift + R.
+5. Save a preset to return to a particular state. Drafts, favorites, and presets are stored in the current browser.
 
-- **A list of your components** on the left, with search (press `/`, Enter opens the first match).
-- **Playground** - click the values of every option and change the content; the preview updates as you go, together with the tag to copy. See [below](#the-playground).
-- **One section per option** - `variant="primary"`, `variant="outline"`, ... and `checked` / `:checked="false"` for booleans.
-- **A matrix** of the first two options (`variant` × `size`) - every combination at once. Click a cell to copy its tag.
-- On every preview:
-  - **dark / light** for just that preview;
-  - **code** - a window with the Blade tag and the HTML it renders to, formatted and highlighted, with a copy button;
-  - **copy** the tag.
-- In the top bar: **preview size** (small, medium, large), a dotted or plain background, and **light / dark for the whole page** - it switches every preview at once.
+**Variants** compares the values of one option or the combinations of two options. The grid renders one page at a time and uses the rest of the current controls. **Use** loads a variant into the main preview.
 
-A component that fails to render shows its error in place of the preview, so one broken component never breaks the page.
+## Inspect a render
 
-## The playground
+| Panel | What it shows |
+| --- | --- |
+| Blade | The actual invocation assembled from the controls. Use **Copy Blade** in the top bar to paste it into your project. |
+| HTML | Server-rendered HTML. Enable **Class trace** to see how Malevich picked option values and assembled class lists. |
+| Element | Use **Pick element** and click a node inside the canvas to see its attributes, dimensions, and computed styles. Escape cancels picking. |
+| Console | Render warnings and errors, browser logs, blocked navigation and failed assets. |
 
-Pick a value for every option, change the content and the attributes, and watch the component update. The controls panel on the right can be resized: drag the divider (or focus it and use the arrow keys; double-click resets it).
+The canvas footer shows the iframe viewport, server render time, and HTML size.
 
-The content has two tabs:
+## Catalogue and examples
 
-- **Slots** - one field per slot. The usage example is split for you: the main content goes into `default`, every `<x-slot:title>` gets a field of its own, plus a `class` for that slot. Add a slot by its name or remove one. The text is shown exactly as typed - safe anywhere.
-- **Blade** - the content as Blade code: HTML, `<x-slot:...>`, `{{ }}` and **other components**. The buttons under the editor insert any component of your playground with its usage example, so you can try a badge inside an alert or an icon inside a button. Switching tabs keeps what you typed.
+The default catalogue discovers anonymous Blade components with Malevich declarations and uses the same static option scan as [malevich:lint](lint.md). Set `playground.include_plain` to true to include other anonymous Blade components in Laravel's registered component paths. The library's unstyled primitive is excluded.
 
-**Attributes** - everything else on the tag, no code needed: `class`, `href`, `id`, `wire:click`, ... Add any attribute by name, or click one of the component's own **props** (read from its `@props`) to add it with its default. `true` makes a flag (`<x-button loading>`), `false` turns it off. Values are passed as plain text, and bound (`:prop`) or directive (`@click`) names are not accepted, so nothing typed here runs as PHP.
+Place a component invocation in the first Blade comment to define its usage example. The following example sets a prop and fills a named slot in `alert.blade.php`.
 
-> [!NOTE]
-> Blade content runs code, so the Blade tab works only in the `local` environment, and it is sent with a CSRF token so no other website can trigger it. Where the playground is turned on elsewhere, the slot fields still work.
-
-## Which components show up
-
-Blade components using `@attributes` appear automatically. A fresh template from `make:malevich` has a default preview. The playground uses the same [static scan as `malevich:lint`](lint.md) to find declared option values.
-
-Use literal option maps such as `@size(['sm' => '...', 'lg' => '...'])` to show the values in the playground. The unstyled primitive is excluded from the catalogue.
-
-## Making previews look real
-
-The text inside each preview comes from the usage example in the component's first comment - the one `make:malevich` writes for you:
-
-```blade
+~~~blade
 {{--
     <x-alert color="red">
         <x-slot:title>Payment failed</x-slot:title>
         Your card was declined.
     </x-alert>
 --}}
+~~~
 
-@props(['color' => 'blue'])
-...
-```
+The **Usage example** mode renders the invocation from that trusted project file and applies overrides from the controls. **Edit slots** starts from the example's slot text and treats edits as plain text. A component without an example starts with its name as the default slot content.
 
-Without such a comment the text is the component's name: `Button`.
+## Preview assets
 
-## Your styles and scripts
+The canvas loads Laravel Vite's CSS entries when the dev server is running or a build is available. The playground detects literal input entries in vite.config.js or vite.config.ts and their common variants. Use `playground.vite_entries` for dynamic configurations or a custom entry list. Set `playground.head` to Blade markup for the canvas head when loading styles outside Vite.
 
-The previews are styled by **your project**, not by the playground. The page loads the same Vite entries as your app - the `input` in `vite.config.js`:
-
-```js
-// vite.config.js
-laravel({
-    input: ['resources/css/app.css', 'resources/js/app.js'],
-})
-```
-
-So your Tailwind theme (`--color-primary`, fonts, plugins) and your JavaScript (Alpine) work exactly as on your pages. Just keep `npm run dev` running, or run `npm run build`. Without a `vite.config.js` the Laravel defaults `resources/css/app.css` and `resources/js/app.js` are used.
-
-CSS from somewhere else? Tell the playground what to put into its `<head>`:
-
-```php
+~~~php
 // config/malevich/components.php
 'playground' => [
     'head' => '<link rel="stylesheet" href="/css/app.css">',
 ],
-```
+~~~
 
-The playground's own interface has its own scoped styles and never touches the previews.
+To test browser behavior, set `playground.scripts` to true. This enables scripts from the configured head and Vite entries inside the canvas. The canvas has an opaque browser origin and ES modules must be served with CORS headers that permit it. Scripts that evaluate strings need a CSP-compatible build. The Vite dev client can connect to its own development server. To load fonts or other assets from an additional origin referenced by stylesheet rules, list the origin in `playground.asset_origins`.
 
-**Dark mode.** A dark preview gets a dark background and the `dark` class on its container - each preview on its own, so a dark and a light button can sit side by side. Your components follow it if your Tailwind dark mode is class-based:
+The canvas applies the `dark` class to its document root. Tailwind projects can use the following class-based dark variant.
 
-```css
-/* resources/css/app.css */
+~~~css
 @custom-variant dark (&:where(.dark, .dark *));
-```
+~~~
 
-## Where it is available
+## Access and isolation
 
-The stock package configuration keeps the playground off until you enable it.
+Playground routes require a local environment and explicit opt-in. The preview endpoint uses Laravel's web middleware and requires a valid session token and JSON POST. Configure extra middleware such as `playground.middleware = ['auth']` when needed. The preview API accepts bounded batches and component names from the catalogue.
 
-| `.env` | Result |
-|---|---|
-| nothing | off |
-| `MALEVICH_PLAYGROUND=true` | on. Configure `playground.middleware` if the page needs access controls, for example `['web', 'auth']`. |
-| `MALEVICH_PLAYGROUND=false` | off |
+The canvas runs in a sandboxed iframe with a restricted Content Security Policy. The workspace and canvas have separate styles and DOM. Form submissions, external navigation and pop-ups are blocked. The editor accepts typed data, plain slot text, and references to existing components. The app's component templates and file-based examples run as Blade on the server.
 
-If the app uses Laravel's config or route cache, regenerate the caches after changing this setting. To enable previews from a provider, set the package's configuration before the application finishes booting.
-
-```php
-config(['malevich.components.playground.enabled' => app()->isLocal()]);
-```
-
-The URL is controlled by `playground.path` in `config/malevich/components.php`. [All component settings](commands.md#configuration)
+Set `playground.path` to change the URL. Refresh Laravel's route and config caches after deployment configuration changes. See [all component settings](commands.md#configuration).

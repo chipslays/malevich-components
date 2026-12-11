@@ -3,6 +3,7 @@
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Facades\Blade;
 use Malevich\Components\Playground\Playground;
+use Malevich\Components\Playground\PreviewRenderer;
 use Malevich\MalevichServiceProvider;
 
 function copiedButtonSource(string $view): string
@@ -149,9 +150,11 @@ it('installs the nested button group and previews it with its namespaced buttons
     expect($components)->toHaveKeys(['actions::button', 'actions::button.group'])
         ->not->toHaveKey('actions::button.index');
 
-    $preview = $playground->sheet('actions::button.group', $components['actions::button.group'])['default'];
-    expect($preview->error)->toBeNull()
-        ->and($preview->html)->toContain('role="group"', 'bg-secondary-50', 'data-button-borderless');
+    $component = $components['actions::button.group'];
+    $example = $playground->describe('actions::button.group', $component['file'], $component['options']);
+    $preview = (new PreviewRenderer)->render('actions::button.group', $components, [], $example, false);
+    expect($preview['error'])->toBeNull()
+        ->and($preview['html'])->toContain('role="group"', 'bg-secondary-50', 'data-button-borderless');
 });
 
 it('preserves a group already in the button directory unless force is explicit', function () {

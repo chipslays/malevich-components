@@ -37,9 +37,10 @@ final class ComponentScanner
      *
      * @param  bool  $all  Also every other component that uses @attributes, with
      *                     the options that could be read (none for a fresh one).
+     * @param  list<string>|null  $only  Limit source reads to these tags.
      * @return array<string, array{file: string, options: array<string, list<string>>, targets?: list<string>}>
      */
-    public function components(bool $all = false): array
+    public function components(bool $all = false, bool $includePlain = false, ?array $only = null): array
     {
         $components = [];
 
@@ -49,9 +50,19 @@ final class ComponentScanner
                     continue;
                 }
 
+                $tags = BladeComponentPaths::tags($file->getRelativePathname(), $prefix);
+
+                if ($only !== null) {
+                    $tags = array_intersect($tags, $only);
+
+                    if ($tags === []) {
+                        continue;
+                    }
+                }
+
                 $component = $this->component($file->getPathname());
 
-                if ($component === null && $all && $this->usesMalevich($file->getPathname())) {
+                if ($component === null && ($includePlain || ($all && $this->usesMalevich($file->getPathname())))) {
                     $component = ['file' => $file->getPathname(), 'options' => []];
                 }
 
@@ -59,7 +70,7 @@ final class ComponentScanner
                     continue;
                 }
 
-                foreach (BladeComponentPaths::tags($file->getRelativePathname(), $prefix) as $tag) {
+                foreach ($tags as $tag) {
                     $components[$tag] ??= $component;
                 }
             }

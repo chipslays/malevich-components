@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Blade;
 use Malevich\Components\ComponentsServiceProvider;
 use Malevich\Components\Playground\Playground;
+use Malevich\Components\Playground\PreviewRenderer;
 use Malevich\MalevichServiceProvider;
 
 it('discovers ready-to-use components and renders examples through the playground', function () {
@@ -14,9 +15,11 @@ it('discovers ready-to-use components and renders examples through the playgroun
         ->not->toHaveKey('malevich::button.index')
         ->not->toHaveKey('malevich::primitive');
 
-    $group = $playground->sheet('malevich::button.group', $components['malevich::button.group'])['default'];
-    expect($group->error)->toBeNull()
-        ->and($group->html)->toContain('role="group"', 'bg-secondary-50');
+    $component = $components['malevich::button.group'];
+    $example = $playground->describe('malevich::button.group', $component['file'], $component['options']);
+    $group = (new PreviewRenderer)->render('malevich::button.group', $components, [], $example, false);
+    expect($group['error'])->toBeNull()
+        ->and($group['html'])->toContain('role="group"', 'bg-secondary-50');
 });
 
 it('registers the library only under the Malevich namespace', function () {
@@ -89,5 +92,5 @@ it('uses legacy configuration as a fallback and prefers the new keys', function 
         ->and(config('malevich.components.playground.path'))->toBe('legacy-preview')
         ->and(config('malevich.components.playground.enabled'))->toBeFalse()
         ->and(config('malevich.components.playground.middleware'))->toBe([])
-        ->and(config('malevich.components.playground.head'))->toBeNull();
+        ->and(config('malevich.components.playground.asset_origins'))->toBe([]);
 });

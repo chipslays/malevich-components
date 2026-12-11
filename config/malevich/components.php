@@ -11,23 +11,22 @@ return [
     | Component Playground
     |--------------------------------------------------------------------------
     |
-    | A page that renders every component with every value of its options:
-    | http://your-app.test/malevich. Disabled by default. Set
-    | MALEVICH_PLAYGROUND=true in your local environment to enable it.
-    |
-    | head - HTML (Blade) for the page's <head>. When null, the page loads the
-    |        same Vite entries as your app (the `input` of vite.config.js), so
-    |        your theme, custom colors, fonts and JS apply to the previews.
-    |        Set it when your CSS comes from somewhere else, e.g.
-    |        '<link rel="stylesheet" href="/css/app.css">'.
+    | Enable with MALEVICH_PLAYGROUND=true in a local environment.
+    | Preview assets live inside the sandboxed canvas. "head" replaces Vite
+    | discovery with trusted Blade markup. "scripts" enables project JS there.
+    | "asset_origins" adds permitted HTTP(S) sources for styles, fonts and media.
     |
     */
 
     'playground' => [
         'enabled' => env('MALEVICH_PLAYGROUND', false),
         'path' => 'malevich',
-        'middleware' => ['web'],
+        'middleware' => [],
+        'include_plain' => false,
         'head' => null,
+        'vite_entries' => null,
+        'scripts' => false,
+        'asset_origins' => [],
     ],
 
 ];
