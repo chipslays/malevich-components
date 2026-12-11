@@ -6,6 +6,7 @@ namespace Malevich\Components\Support;
 
 use Malevich\Malevich;
 use Malevich\MalevichManager;
+use Malevich\Support\BladeComponentPaths;
 use Malevich\Support\TagScanner;
 
 /** @internal */
@@ -28,7 +29,7 @@ final class Template
 
         return preg_replace_callback(
             '/(<\/?)x-malevich::([\w.-]+)(?=[\s\/>])/',
-            static fn (array $match): string => isset($names[$match[2]]) ? $match[1].ComponentTag::forApplication($match[2]) : $match[0],
+            static fn (array $match): string => isset($names[$match[2]]) ? $match[1].BladeComponentPaths::applicationTag($match[2]) : $match[0],
             $source,
         ) ?? $source;
     }

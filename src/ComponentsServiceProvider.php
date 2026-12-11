@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Malevich\Components;
 
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\ServiceProvider;
 use Malevich\Components\Console\Commands\AddCommand;
 use Malevich\Components\Console\Commands\LintCommand;
-use Malevich\Components\Console\Commands\MakeCommand;
 use Malevich\Components\Playground\Playground;
 use Malevich\Components\Support\Template;
 use Malevich\Malevich;
@@ -24,19 +24,16 @@ final class ComponentsServiceProvider extends ServiceProvider
         }
 
         $defaults = require self::CONFIG_FILE;
-        $config = $this->app['config'];
+        $config = $this->app->make(Repository::class);
         $legacy = (array) $config->get('malevich-components', []);
         $current = (array) $config->get('malevich.components', []);
 
         // Merge individual playground settings while replacing lists like middleware as a whole.
-        $settings = array_replace($defaults, $legacy, $current);
-        $settings['playground'] = array_replace(
+        $config->set('malevich.components.playground', array_replace(
             $defaults['playground'],
             (array) ($legacy['playground'] ?? []),
             (array) ($current['playground'] ?? []),
-        );
-
-        $config->set('malevich.components', $settings);
+        ));
     }
 
     public function boot(): void
@@ -46,12 +43,6 @@ final class ComponentsServiceProvider extends ServiceProvider
         $this->loadViewsFrom(__DIR__.'/../resources/views', 'malevich');
         Blade::anonymousComponentNamespace('malevich::components', 'malevich');
 
-        $path = config('malevich.components.path');
-
-        if (is_string($path) && is_dir($path)) {
-            Blade::anonymousComponentPath($path, config('malevich.components.prefix') ?: null);
-        }
-
         $this->app->booted(function (): void {
             if (Playground::enabled() && ! $this->app->routesAreCached()) {
                 Playground::routes();
@@ -59,7 +50,7 @@ final class ComponentsServiceProvider extends ServiceProvider
         });
 
         if ($this->app->runningInConsole()) {
-            $this->commands([AddCommand::class, MakeCommand::class, LintCommand::class]);
+            $this->commands([AddCommand::class, LintCommand::class]);
 
             $this->publishes([
                 self::CONFIG_FILE => config_path('malevich/components.php'),

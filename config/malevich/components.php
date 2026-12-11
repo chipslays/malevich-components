@@ -2,10 +2,6 @@
 
 return [
 
-    // Application templates created by make:malevich and malevich:add.
-    'path' => resource_path('views/components'),
-    'prefix' => null,
-
     /*
     |--------------------------------------------------------------------------
     | Component Playground

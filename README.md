@@ -48,13 +48,13 @@ See the [component reference](COMPONENTS.md) for options, slots, form errors, an
 php artisan malevich:add button input
 ```
 
-The command copies the selected templates and their dependencies into the `path` in `config/malevich/components.php`, by default `resources/views/components`. `button` includes `button.group`, and `input` brings along `field` if needed. Use the tags printed by the command, such as `<x-button>` or `<x-ui::button>` with the `ui` prefix. Omit the names for an interactive picker. Use `--force` to replace an existing copy.
+The command copies the selected templates and their dependencies into the `path` in `config/malevich.php`, by default `resources/views/components`. `button` includes `button.group`, and `input` brings along `field` if needed. Use the tags printed by the command, such as `<x-button>` or `<x-ui::button>` with the `ui` prefix. Omit the names for an interactive picker. Use `--force` to replace an existing copy.
 
 Copied files belong to your application. Give Tailwind access to their directory and keep the theme import. Package updates affect the ready-to-use `malevich::` tags, while updates to copied files are up to you.
 
 ## Component tools
 
-- Run `php artisan make:malevich button` to scaffold your own Blade component or `php artisan malevich:lint` to check option values in your code. [Commands and configuration](docs/commands.md)
+- Run `php artisan malevich:lint` to check option values in your code. Use the core command `php artisan make:malevich button` to scaffold your own Blade component. [Commands and configuration](docs/commands.md)
 - Set `MALEVICH_PLAYGROUND=true` in your local application's `.env` and open `/malevich` to preview components. [Playground](docs/playground.md)
 - Use `<x-malevich::primitive>` as an unstyled base for UI with a configurable HTML tag. [Primitive](docs/primitive.md)
 

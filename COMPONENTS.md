@@ -8,7 +8,7 @@ The examples use the package's `malevich::` tags. For copied components, substit
 php artisan malevich:add button
 ```
 
-The installer copies the `button/` directory into the `path` in `config/malevich/components.php`, by default `resources/views/components`. If you already have `button.blade.php` or `button/button.blade.php`, the installer follows Blade's lookup order to find your copy. Passing `--force` replaces the installed button and group.
+The installer copies the `button/` directory into the `path` in `config/malevich.php`, by default `resources/views/components`. If you already have `button.blade.php` or `button/button.blade.php`, the installer follows Blade's lookup order to find your copy. Passing `--force` replaces the installed button and group.
 
 ```bash
 php artisan malevich:add button --force

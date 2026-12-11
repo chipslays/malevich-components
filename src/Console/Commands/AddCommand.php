@@ -7,8 +7,8 @@ namespace Malevich\Components\Console\Commands;
 use Illuminate\Console\Command;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\Support\Str;
-use Malevich\Components\Support\ComponentTag;
 use Malevich\Components\Support\Template;
+use Malevich\Support\BladeComponentPaths;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Formatter\OutputFormatter;
 
@@ -53,10 +53,10 @@ class AddCommand extends Command
             );
         }
 
-        $directory = config('malevich.components.path');
+        $directory = BladeComponentPaths::applicationPath();
 
-        if (! is_string($directory) || trim($directory) === '') {
-            $this->components->error('Set malevich.components.path to your components directory.');
+        if ($directory === null) {
+            $this->components->error('Set malevich.path to your components directory.');
 
             return self::FAILURE;
         }
@@ -128,6 +128,10 @@ class AddCommand extends Command
             }
         }
 
+        if ($written) {
+            BladeComponentPaths::registerApplicationDirectory();
+        }
+
         // Kit components use the theme tokens; without them Tailwind skips their colors.
         if ($written && ! $files->exists(resource_path('css/vendor/malevich.css'))) {
             $this->newLine();
@@ -178,7 +182,7 @@ class AddCommand extends Command
 
         $this->components->info($exists ? 'Kit component overwritten.' : 'Kit component added.');
         $this->components->twoColumnDetail('File', OutputFormatter::escape($path));
-        $this->components->twoColumnDetail('Tag', OutputFormatter::escape('<'.ComponentTag::forApplication($name).'>'));
+        $this->components->twoColumnDetail('Tag', OutputFormatter::escape('<'.BladeComponentPaths::applicationTag($name).'>'));
 
         return self::SUCCESS;
     }

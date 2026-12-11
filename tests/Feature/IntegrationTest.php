@@ -57,7 +57,7 @@ it('publishes its own configuration and registers the component commands', funct
         $this->artisan('vendor:publish', ['--tag' => 'malevich:components-config'])->assertSuccessful();
 
         expect($path)->toBeFile()
-            ->and(config('malevich.components.path'))->toBe(resource_path('views/components'))
+            ->and(config('malevich.path'))->toBe(resource_path('views/components'))
             ->and(config('malevich.options'))->toContain('size')
             ->and(Artisan::all())->toHaveKeys(['malevich:add', 'make:malevich', 'malevich:lint']);
     } finally {
@@ -65,11 +65,9 @@ it('publishes its own configuration and registers the component commands', funct
     }
 });
 
-it('uses legacy configuration as a fallback and prefers the new keys', function () {
+it('uses legacy playground settings as a fallback and prefers the new keys', function () {
     config([
         'malevich-components' => [
-            'path' => resource_path('views/legacy'),
-            'prefix' => 'legacy',
             'playground' => [
                 'path' => 'legacy-preview',
                 'enabled' => true,
@@ -77,7 +75,6 @@ it('uses legacy configuration as a fallback and prefers the new keys', function 
             ],
         ],
         'malevich.components' => [
-            'prefix' => null,
             'playground' => [
                 'enabled' => false,
                 'middleware' => [],
@@ -87,9 +84,7 @@ it('uses legacy configuration as a fallback and prefers the new keys', function 
 
     (new ComponentsServiceProvider(app()))->register();
 
-    expect(config('malevich.components.path'))->toBe(resource_path('views/legacy'))
-        ->and(config('malevich.components.prefix'))->toBeNull()
-        ->and(config('malevich.components.playground.path'))->toBe('legacy-preview')
+    expect(config('malevich.components.playground.path'))->toBe('legacy-preview')
         ->and(config('malevich.components.playground.enabled'))->toBeFalse()
         ->and(config('malevich.components.playground.middleware'))->toBe([])
         ->and(config('malevich.components.playground.asset_origins'))->toBe([]);
